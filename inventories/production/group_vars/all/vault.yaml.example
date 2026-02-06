@@ -10,6 +10,14 @@
 ansible_become_pass: "CHANGE_ME_SUDO_PASSWORD"
 
 # Database passwords
+nodes_ip:
+  node1: "192.168.1.16"
+  node2: "192.168.1.17"
+  node3: "192.168.1.18"
+  node4: "192.168.1.19"
+  node5: "192.168.1.20"
+  node6: "192.168.1.21"
+
 vault_db_root_password: "CHANGE_ME_ROOT_PASSWORD"
 vault_app1_db_password: "CHANGE_ME_PASSWORD_1"
 vault_app2_db_password: "CHANGE_ME_PASSWORD_2"

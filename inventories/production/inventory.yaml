@@ -13,7 +13,7 @@ all:
     loadbalancers:
       hosts:
         node1:
-          ansible_host: "192.168.1.16"
+          ansible_host: "{{nodes_ip['node1']}}"
           ansible_user: node1
           lb_apps:
             - name: app1
@@ -28,7 +28,7 @@ all:
     appservers:
       hosts:
         node2:
-          ansible_host: "192.168.1.17"
+          ansible_host: "{{nodes_ip['node2']}}"
           ansible_user: node2
           apps:
             - name: app1
@@ -43,7 +43,7 @@ all:
               db_name: app2_db
 
         node3:
-          ansible_host: "192.168.1.18"
+          ansible_host: "{{nodes_ip['node3']}}"
           ansible_user: node3
           apps:
             - name: app3
@@ -60,7 +60,7 @@ all:
     databases:
       hosts:
         node4:
-          ansible_host: "192.168.1.19"
+          ansible_host: "{{nodes_ip['node4']}}"
           ansible_user: node4
           databases:
             - name: app1_db
@@ -75,7 +75,7 @@ all:
               user: app2_user
 
         node5:
-          ansible_host: "192.168.1.20"
+          ansible_host: "{{nodes_ip['node5']}}"
           ansible_user: node5
           databases:
             - name: app3_db
@@ -92,5 +92,5 @@ all:
     management:
       hosts:
         node6:
-          ansible_host: "192.168.1.21"
+          ansible_host: "{{nodes_ip['node6']}}"
           ansible_user: node6
