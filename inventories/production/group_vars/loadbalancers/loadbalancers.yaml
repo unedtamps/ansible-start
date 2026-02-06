@@ -1,0 +1,17 @@
+---
+# Load balancer configuration
+
+nginx_worker_processes: auto
+nginx_worker_connections: 4096
+nginx_keepalive_timeout: 65
+nginx_client_max_body_size: 64M
+
+lb_method: round_robin
+
+health_check:
+  interval: 5s
+  timeout: 3s
+  fails: 2
+  passes: 2
+
+ssl_enabled: false

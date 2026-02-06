@@ -1,0 +1,43 @@
+# ==========================================
+# LOAD BALANCER UPSTREAM CONFIGURATION
+# ==========================================
+# Using IP addresses because nginx container cannot resolve inventory hostnames
+
+# Single upstream with ALL app backends for round-robin load balancing
+upstream all_apps {
+{% for host in groups['appservers'] | default([]) %}
+{% for app in hostvars[host]['apps'] | default([]) %}
+    # {{ app.name }} on {{ host }}:{{ app.host_port }}
+    server {{ hostvars[host]['ansible_host'] }}:{{ app.host_port }};
+{% endfor %}
+{% endfor %}
+}
+
+# Default server - round-robin to all backends
+server {
+    listen 80 default_server;
+    server_name _;
+    
+    location / {
+        proxy_pass http://all_apps;
+        proxy_http_version 1.1;
+        
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        
+        proxy_next_upstream error timeout invalid_header http_500 http_502 http_503 http_504;
+    }
+    
+    location /health {
+        access_log off;
+        return 200 "Load Balancer Healthy\n";
+        add_header Content-Type text/plain;
+    }
+}

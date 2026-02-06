@@ -1,0 +1,92 @@
+---
+# ==========================================
+# DATABASE SETUP - PostgreSQL in Docker
+# ==========================================
+
+- name: Ensure backup directory exists
+  file:
+    path: "{{ db_backup_path }}"
+    state: directory
+    mode: "0755"
+  become: true
+  when: db_backup_enabled | default(false)
+
+- name: Create database volumes
+  docker_volume:
+    name: "{{ item.volume_name }}"
+    driver: local
+    state: present
+  loop: "{{ databases }}"
+  become: true
+
+- name: Deploy PostgreSQL containers
+  docker_container:
+    name: "{{ item.container_name }}"
+    image: "{{ db_image }}"
+    state: started
+    restart_policy: unless-stopped
+    env:
+      POSTGRES_DB: "{{ item.name }}"
+      POSTGRES_USER: "{{ db_credentials[item.name].user }}"
+      POSTGRES_PASSWORD: "{{ db_credentials[item.name].password }}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "{{ item.host_port }}:5432"
+    volumes:
+      - "{{ item.volume_name }}:/var/lib/postgresql/data"
+      - "{{ db_backup_path }}:/backups"
+    networks:
+      - name: "{{ db_network }}"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U {{ db_credentials[item.name].user }} -d {{ item.name }}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    log_driver: json-file
+    log_options:
+      max-size: "10m"
+      max-file: "3"
+    memory: "512m"
+    cpus: "0.5"
+  loop: "{{ databases }}"
+  become: true
+
+- name: Wait for databases to be healthy
+  shell: |
+    docker exec {{ item.container_name }} pg_isready -U {{ db_credentials[item.name].user }} -d {{ item.name }}
+  register: db_health
+  until: db_health.rc == 0
+  retries: 10
+  delay: 5
+  loop: "{{ databases }}"
+  become: true
+  changed_when: false
+
+- name: Create backup cron job
+  cron:
+    name: "Backup {{ item.name }} database"
+    minute: "0"
+    hour: "*/6"
+    job: >
+      docker exec {{ item.container_name }} 
+      pg_dump -U {{ db_credentials[item.name].user }} {{ item.name }} 
+      > {{ db_backup_path }}/{{ item.name }}_$(date +\%Y\%m\%d_\%H\%M\%S).sql
+      && find {{ db_backup_path }} -name "{{ item.name }}_*.sql" -mtime +{{ backup_retention_days }} -delete
+    state: present
+  loop: "{{ databases }}"
+  become: true
+  when: db_backup_enabled | default(false)
+
+- name: Create database init script template
+  template:
+    src: init-db.sql.j2
+    dest: "/tmp/init-{{ item.name }}.sql"
+    mode: "0644"
+  loop: "{{ databases }}"
+  become: true
+  when: false # Template exists for manual use if needed

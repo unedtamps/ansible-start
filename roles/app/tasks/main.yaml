@@ -1,0 +1,82 @@
+---
+# ==========================================
+# APPLICATION DEPLOYMENT
+# ==========================================
+
+- name: Create app directories
+  file:
+    path: "/opt/apps/{{ item.name }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ apps }}"
+  become: true
+
+- name: Deploy application containers
+  docker_container:
+    name: "{{ item.container_name }}"
+    image: "{{ app_image }}"
+    state: started
+    restart_policy: unless-stopped
+    env:
+      APP_NAME: "{{ item.name }}"
+      DB_HOST: "{{ item.db_host }}"
+      DB_NAME: "{{ item.db_name }}"
+      DB_USER: "{{ db_credentials[item.db_name].user }}"
+      DB_PASSWORD: "{{ db_credentials[item.db_name].password }}"
+      ENV: "{{ env | default('production') }}"
+    ports:
+      - "{{ item.host_port }}:80"
+    networks:
+      - name: "{{ app_network }}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:80/",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    log_driver: json-file
+    log_options:
+      max-size: "10m"
+      max-file: "3"
+    memory: "256m"
+    cpus: "0.25"
+    labels:
+      app.name: "{{ item.name }}"
+      app.environment: "{{ env | default('production') }}"
+  loop: "{{ apps }}"
+  become: true
+
+- name: Create custom index.html for each app
+  template:
+    src: index.html.j2
+    dest: "/opt/apps/{{ item.name }}/index.html"
+    mode: "0644"
+  loop: "{{ apps }}"
+  become: true
+
+- name: Copy index.html into container
+  shell: |
+    docker cp /opt/apps/{{ item.name }}/index.html {{ item.container_name }}:/usr/share/nginx/html/index.html
+  loop: "{{ apps }}"
+  become: true
+  changed_when: true
+
+- name: Wait for apps to be healthy
+  uri:
+    url: "http://localhost:{{ item.host_port }}"
+    method: GET
+    status_code: 200
+  register: app_health
+  until: app_health.status == 200
+  retries: 10
+  delay: 3
+  loop: "{{ apps }}"
+  become: false

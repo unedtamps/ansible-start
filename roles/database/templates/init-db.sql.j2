@@ -1,0 +1,18 @@
+-- ==========================================
+-- Database initialization script
+-- Database: {{ item.name }}
+-- ==========================================
+
+-- Create additional extensions if needed
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pg_trgm";
+
+-- Set timezone
+SET TIMEZONE = 'UTC';
+
+-- Create basic monitoring user (read-only)
+CREATE USER IF NOT EXISTS monitor_user WITH PASSWORD 'monitor_pass';
+GRANT CONNECT ON DATABASE {{ item.name }} TO monitor_user;
+GRANT USAGE ON SCHEMA public TO monitor_user;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO monitor_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO monitor_user;

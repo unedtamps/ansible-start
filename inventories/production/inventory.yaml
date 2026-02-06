@@ -1,0 +1,96 @@
+---
+# Production Inventory
+#
+
+all:
+  vars:
+    # These apply to ALL hosts
+    ansible_python_interpreter: /usr/bin/python3
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ansible_ssh_private_key_file: "{{ playbook_dir }}/../.ssh/ansible_key"
+
+  children:
+    loadbalancers:
+      hosts:
+        node1:
+          ansible_host: "192.168.1.16"
+          ansible_user: node1
+          lb_apps:
+            - name: app1
+              upstream_port: 8081
+            - name: app2
+              upstream_port: 8082
+            - name: app3
+              upstream_port: 8083
+            - name: app4
+              upstream_port: 8084
+
+    appservers:
+      hosts:
+        node2:
+          ansible_host: "192.168.1.17"
+          ansible_user: node2
+          apps:
+            - name: app1
+              container_name: webapp1
+              host_port: 8081
+              db_host: node4
+              db_name: app1_db
+            - name: app2
+              container_name: webapp2
+              host_port: 8082
+              db_host: node4
+              db_name: app2_db
+
+        node3:
+          ansible_host: "192.168.1.18"
+          ansible_user: node3
+          apps:
+            - name: app3
+              container_name: webapp3
+              host_port: 8083
+              db_host: node5
+              db_name: app3_db
+            - name: app4
+              container_name: webapp4
+              host_port: 8084
+              db_host: node5
+              db_name: app4_db
+
+    databases:
+      hosts:
+        node4:
+          ansible_host: "192.168.1.19"
+          ansible_user: node4
+          databases:
+            - name: app1_db
+              container_name: postgres_app1
+              host_port: 5432
+              volume_name: pgdata_app1
+              user: app1_user
+            - name: app2_db
+              container_name: postgres_app2
+              host_port: 5433
+              volume_name: pgdata_app2
+              user: app2_user
+
+        node5:
+          ansible_host: "192.168.1.20"
+          ansible_user: node5
+          databases:
+            - name: app3_db
+              container_name: postgres_app3
+              host_port: 5432
+              volume_name: pgdata_app3
+              user: app3_user
+            - name: app4_db
+              container_name: postgres_app4
+              host_port: 5433
+              volume_name: pgdata_app4
+              user: app4_user
+
+    management:
+      hosts:
+        node6:
+          ansible_host: "192.168.1.21"
+          ansible_user: node6

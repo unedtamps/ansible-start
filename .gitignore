@@ -1,0 +1,28 @@
+# SSH Private Keys (NEVER commit!)
+.ssh/ansible_key
+.ssh/id_*
+!*.pub
+
+# Vault password
+.vault_pass
+.envrc
+
+# Actual vault file (contains secrets!)
+inventories/production/group_vars/all/vault.yaml
+
+# Ansible
+*.retry
+.ansible/
+
+# Python
+.venv/
+__pycache__/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Logs
+*.log

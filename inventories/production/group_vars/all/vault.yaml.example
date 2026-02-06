@@ -1,0 +1,17 @@
+---
+# Vault file example - copy to vault.yaml and encrypt
+#
+# Setup:
+#   cp vault.yaml.example vault.yaml
+#   vim vault.yaml
+#   ansible-vault encrypt vault.yaml
+
+# Sudo password (used for all nodes)
+ansible_become_pass: "CHANGE_ME_SUDO_PASSWORD"
+
+# Database passwords
+vault_db_root_password: "CHANGE_ME_ROOT_PASSWORD"
+vault_app1_db_password: "CHANGE_ME_PASSWORD_1"
+vault_app2_db_password: "CHANGE_ME_PASSWORD_2"
+vault_app3_db_password: "CHANGE_ME_PASSWORD_3"
+vault_app4_db_password: "CHANGE_ME_PASSWORD_4"

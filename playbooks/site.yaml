@@ -1,0 +1,66 @@
+---
+# ==========================================
+# MAIN DEPLOYMENT PLAYBOOK
+# ==========================================
+# Run with: ansible-playbook -i inventories/production/inventory.yaml playbooks/site.yaml
+
+- name: Common Setup - All Nodes
+  hosts: all
+  become: true
+  roles:
+    - common
+
+- name: Install Docker - All Nodes
+  hosts: all
+  become: true
+  roles:
+    - docker
+
+- name: Deploy Databases
+  hosts: databases
+  become: true
+  roles:
+    - database
+
+- name: Deploy Applications
+  hosts: appservers
+  become: true
+  roles:
+    - app
+
+- name: Deploy Load Balancer
+  hosts: loadbalancers
+  become: true
+  roles:
+    - loadbalancer
+
+- name: Verification
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Display deployment summary
+      debug:
+        msg: |
+          ==========================================
+          DEPLOYMENT COMPLETED SUCCESSFULLY! ✅
+          ==========================================
+          
+          Load Balancer: http://{{ hostvars['node1']['ansible_host'] }}:80
+          
+          Applications:
+          {% for host in groups['appservers'] %}
+          {% for app in hostvars[host]['apps'] %}
+            - {{ app.name }}: http://{{ hostvars[host]['ansible_host'] }}:{{ app.host_port }}
+          {% endfor %}
+          {% endfor %}
+          
+          Databases:
+          {% for host in groups['databases'] %}
+          {% for db in hostvars[host]['databases'] %}
+            - {{ db.name }}: {{ hostvars[host]['ansible_host'] }}:{{ db.host_port }}
+          {% endfor %}
+          {% endfor %}
+          ==========================================
+      run_once: true
+      delegate_to: localhost
+      become: false

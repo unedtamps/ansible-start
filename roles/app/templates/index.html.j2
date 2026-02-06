@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ item.name | upper }} - Application</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+        }
+        h1 { color: #fff; text-align: center; }
+        .info { 
+            background: rgba(255,255,255,0.1); 
+            padding: 20px; 
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+        .info p { margin: 10px 0; }
+        .status { 
+            display: inline-block; 
+            padding: 5px 15px; 
+            border-radius: 20px; 
+            background: #4CAF50;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚀 Welcome to {{ item.name | upper }}</h1>
+    <div class="info">
+        <p><strong>Application:</strong> {{ item.name }}</p>
+        <p><strong>Container:</strong> {{ item.container_name }}</p>
+        <p><strong>Host Port:</strong> {{ item.host_port }}</p>
+        <p><strong>Database Host:</strong> {{ item.db_host }}</p>
+        <p><strong>Database Name:</strong> {{ item.db_name }}</p>
+        <p><strong>Environment:</strong> {{ env | default('production') }}</p>
+        <p><strong>Status:</strong> <span class="status">Running ✅</span></p>
+        <p><strong>Node:</strong> {{ inventory_hostname }}</p>
+        <p><strong>Timestamp:</strong> {{ ansible_date_time.iso8601 }}</p>
+    </div>
+</body>
+</html>

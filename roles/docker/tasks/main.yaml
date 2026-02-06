@@ -1,0 +1,85 @@
+---
+# ==========================================
+# DOCKER INSTALLATION AND CONFIGURATION
+# ==========================================
+
+- name: Add Docker GPG key
+  apt_key:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    keyring: /usr/share/keyrings/docker-archive-keyring.gpg
+    state: present
+  become: true
+
+- name: Get OS distribution
+  command: lsb_release -cs
+  register: os_distro
+  changed_when: false
+
+- name: Add Docker repository
+  apt_repository:
+    repo: "deb [arch=amd64 signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu {{ os_distro.stdout }} stable"
+    state: present
+    filename: docker
+  become: true
+
+- name: Update apt cache after adding Docker repo
+  apt:
+    update_cache: true
+  become: true
+
+- name: Install Docker Engine
+  apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+  become: true
+
+- name: Ensure Docker service is running
+  systemd:
+    name: docker
+    state: started
+    enabled: true
+  become: true
+
+- name: Add user to docker group
+  user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ docker_users | default([ansible_user]) }}"
+  become: true
+
+- name: Reset connection to apply group changes
+  meta: reset_connection
+
+- name: Install Python Docker SDK
+  pip:
+    name:
+      - docker>=6.0.0
+      - docker-compose>=1.29.0
+    state: present
+  become: true
+
+- name: Configure Docker daemon
+  template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    mode: '0644'
+  become: true
+  notify: restart docker
+
+- name: Create Docker networks
+  docker_network:
+    name: "{{ item }}"
+    driver: bridge
+    state: present
+  loop:
+    - "{{ app_network | default('app-network') }}"
+    - "{{ db_network | default('db-network') }}"
+  become: true
+
+- name: Ensure handler runs immediately
+  meta: flush_handlers

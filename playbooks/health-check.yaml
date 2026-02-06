@@ -1,0 +1,78 @@
+---
+# ==========================================
+# HEALTH CHECK PLAYBOOK
+# ==========================================
+# Run with: ansible-playbook -i inventories/production/inventory.yaml playbooks/health-check.yaml
+
+- name: Health Check - All Services
+  hosts: all
+  become: true
+
+  tasks:
+    # Docker Health Check
+    - name: Check Docker service status
+      systemd:
+        name: docker
+        state: started
+      register: docker_status
+      ignore_errors: true
+
+    - name: Display Docker status
+      debug:
+        msg: "Docker on {{ inventory_hostname }}: {{ 'Running ✅' if docker_status.state == 'started' else 'Not Running ❌' }}"
+
+    # Load Balancer Health Check
+    - name: Check Load Balancer
+      uri:
+        url: "http://localhost:{{ lb_http_port }}/health"
+        method: GET
+        status_code: 200
+        timeout: 5
+      when: inventory_hostname in groups['loadbalancers']
+      register: lb_health
+      ignore_errors: true
+
+    - name: Display Load Balancer health
+      debug:
+        msg: "Load Balancer: {{ 'Healthy ✅' if lb_health.status == 200 else 'Unhealthy ❌' }}"
+      when: inventory_hostname in groups['loadbalancers']
+
+    # Application Health Check
+    - name: Check Applications
+      uri:
+        url: "http://localhost:{{ item.host_port }}"
+        method: GET
+        status_code: 200
+        timeout: 5
+      loop: "{{ apps | default([]) }}"
+      when: inventory_hostname in groups['appservers']
+      register: app_health
+      ignore_errors: true
+
+    - name: Display Application health
+      debug:
+        msg: "App {{ item.item.name }}: {{ 'Healthy ✅' if item.status == 200 else 'Unhealthy ❌' }}"
+      loop: "{{ app_health.results | default([]) }}"
+      when: inventory_hostname in groups['appservers']
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    # Database Health Check
+    - name: Check Databases
+      shell: |
+        docker exec {{ item.container_name }} pg_isready \
+          -U {{ db_credentials[item.name].user }} \
+          -d {{ item.name }}
+      loop: "{{ databases | default([]) }}"
+      when: inventory_hostname in groups['databases']
+      register: db_health
+      ignore_errors: true
+      changed_when: false
+
+    - name: Display Database health
+      debug:
+        msg: "Database {{ item.item.name }}: {{ 'Healthy ✅' if item.rc == 0 else 'Unhealthy ❌' }}"
+      loop: "{{ db_health.results | default([]) }}"
+      when: inventory_hostname in groups['databases']
+      loop_control:
+        label: "{{ item.item.name }}"

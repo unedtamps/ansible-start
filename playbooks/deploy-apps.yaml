@@ -1,0 +1,36 @@
+---
+# ==========================================
+# APPLICATION ONLY DEPLOYMENT
+# ==========================================
+# Use this to update/redeploy only the applications
+# Run with: ansible-playbook -i inventories/production/inventory.yaml playbooks/deploy-apps.yaml
+
+- name: Deploy Applications Only
+  hosts: appservers
+  become: true
+  serial: 1 # Rolling deployment - one server at a time
+
+  pre_tasks:
+    - name: Display deployment plan
+      debug:
+        msg: "Deploying {{ apps | map(attribute='name') | join(', ') }} on {{ inventory_hostname }}"
+
+  roles:
+    - app
+
+  post_tasks:
+    - name: Verify application health
+      uri:
+        url: "http://localhost:{{ item.host_port }}"
+        method: GET
+        status_code: 200
+      loop: "{{ apps }}"
+      register: health_check
+      retries: 5
+      delay: 3
+      until: health_check.status == 200
+
+    - name: Drain connections from load balancer
+      pause:
+        seconds: 5
+      when: inventory_hostname == 'node2'

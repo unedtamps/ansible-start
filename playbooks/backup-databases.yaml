@@ -1,0 +1,43 @@
+---
+# ==========================================
+# DATABASE BACKUP PLAYBOOK
+# ==========================================
+# Run with: ansible-playbook -i inventories/production/inventory.yaml playbooks/backup-databases.yaml
+
+- name: Backup All Databases
+  hosts: databases
+  become: true
+
+  vars:
+    backup_timestamp: "{{ ansible_date_time.date }}_{{ ansible_date_time.hour }}{{ ansible_date_time.minute }}"
+
+  tasks:
+    - name: Ensure backup directory exists
+      file:
+        path: "{{ db_backup_path }}"
+        state: directory
+        mode: "0755"
+
+    - name: Create database backups
+      shell: |
+        docker exec {{ item.container_name }} \
+          pg_dump -U {{ db_credentials[item.name].user }} \
+          -Fc {{ item.name }} > \
+          {{ db_backup_path }}/{{ item.name }}_{{ backup_timestamp }}.dump
+      loop: "{{ databases }}"
+      register: backup_result
+
+    - name: Compress old backups
+      shell: |
+        find {{ db_backup_path }} -name "*.dump" -mtime +1 -exec gzip {} \;
+      ignore_errors: true
+
+    - name: List backups
+      shell: |
+        ls -lh {{ db_backup_path }}/
+      register: backup_list
+      changed_when: false
+
+    - name: Display backup results
+      debug:
+        var: backup_list.stdout_lines

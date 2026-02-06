@@ -1,0 +1,48 @@
+---
+# Global configuration (applied to all hosts)
+
+env: production
+
+# Docker
+docker_version: "latest"
+docker_users:
+  - "{{ ansible_user }}"
+
+# App settings
+app_image: "nginx:alpine"
+app_network: "app-network"
+
+# Database settings
+db_image: "postgres:15-alpine"
+db_root_password: "{{ vault_db_root_password }}"
+db_network: "db-network"
+
+# Load balancer settings
+lb_image: "nginx:alpine"
+lb_http_port: 80
+lb_https_port: 443
+lb_health_check_interval: 5s
+lb_health_check_timeout: 3s
+
+# Backup
+backup_enabled: true
+backup_retention_days: 7
+backup_schedule: "0 2 * * *"
+
+# Monitoring
+monitoring_enabled: true
+
+# Database credentials (needed by apps to connect)
+db_credentials:
+  app1_db:
+    user: app1_user
+    password: "{{ vault_app1_db_password }}"
+  app2_db:
+    user: app2_user
+    password: "{{ vault_app2_db_password }}"
+  app3_db:
+    user: app3_user
+    password: "{{ vault_app3_db_password }}"
+  app4_db:
+    user: app4_user
+    password: "{{ vault_app4_db_password }}"

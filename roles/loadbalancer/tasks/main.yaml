@@ -1,0 +1,98 @@
+---
+# ==========================================
+# LOAD BALANCER SETUP - NGINX
+# ==========================================
+
+- name: Create nginx directories
+  file:
+    path: "/opt/nginx/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - conf
+    - conf.d
+    - ssl
+    - logs
+  become: true
+
+- name: Generate nginx configuration
+  template:
+    src: nginx.conf.j2
+    dest: /opt/nginx/conf/nginx.conf
+    mode: "0644"
+  become: true
+  register: nginx_config
+
+- name: Generate upstream configurations
+  template:
+    src: upstream.conf.j2
+    dest: /opt/nginx/conf.d/upstream.conf
+    mode: "0644"
+  become: true
+  register: upstream_config
+
+- name: Deploy NGINX load balancer container
+  docker_container:
+    name: nginx-lb
+    image: "{{ lb_image }}"
+    state: started
+    restart_policy: unless-stopped
+    ports:
+      - "{{ lb_http_port }}:80"
+      - "{{ lb_https_port }}:443"
+    volumes:
+      - /opt/nginx/conf/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /opt/nginx/conf.d:/etc/nginx/conf.d:ro
+      - /opt/nginx/logs:/var/log/nginx
+    networks:
+      - name: "{{ app_network }}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost/health",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    log_driver: json-file
+    log_options:
+      max-size: "10m"
+      max-file: "3"
+    memory: "256m"
+    cpus: "0.25"
+  become: true
+
+- name: Restart nginx container if config changed
+  shell: |
+    docker restart nginx-lb
+  become: true
+  when: nginx_config.changed or upstream_config.changed
+  changed_when: true
+
+- name: Always restart nginx container to ensure fresh config
+  shell: |
+    docker restart nginx-lb && sleep 2
+  become: true
+  changed_when: true
+
+- name: Wait for load balancer to be healthy
+  uri:
+    url: "http://localhost:{{ lb_http_port }}/health"
+    method: GET
+    status_code: 200
+  register: lb_health
+  until: lb_health.status == 200
+  retries: 15
+  delay: 5
+  become: false
+  ignore_errors: true
+
+- name: Display load balancer status
+  debug:
+    msg: "Load Balancer is running on http://{{ ansible_host }}:{{ lb_http_port }}"
