@@ -1,0 +1,10 @@
+#!/bin/bash
+# Vault password script - reads from environment variable
+# Set: export VAULT_PASSWORD="your-password"
+
+if [ -z "$VAULT_PASSWORD" ]; then
+    echo "Error: VAULT_PASSWORD environment variable not set" >&2
+    exit 1
+fi
+
+echo "$VAULT_PASSWORD"

@@ -4,7 +4,6 @@
 !*.pub
 
 # Vault password
-.vault_pass
 .envrc
 
 # Actual vault file (contains secrets!)
